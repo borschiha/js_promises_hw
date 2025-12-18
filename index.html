@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Палітра кольорів</title>
+<style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .color-box { display: inline-block; width: 50px; height: 50px; margin: 5px; border: 1px solid #000; vertical-align: middle; }
+    .error { color: red; font-size: 0.9em; }
+</style>
+</head>
+<body>
+
+<h1>Палітра кольорів</h1>
+
+<form id="colorForm">
+    <label>Назва: <input type="text" id="colorName"></label>
+    <span class="error" id="nameError"></span>
+    <br><br>
+
+    <label>Тип:
+        <select id="colorType">
+            <option value="RGB">RGB</option>
+            <option value="RGBA">RGBA</option>
+            <option value="HEX">HEX</option>
+        </select>
+    </label>
+    <span class="error" id="typeError"></span>
+    <br><br>
+
+    <label>Код кольору: <input type="text" id="colorCode"></label>
+    <span class="error" id="codeError"></span>
+    <br><br>
+
+    <button type="submit">Save</button>
+</form>
+
+<h2>Колекція кольорів</h2>
+<div id="palette"></div>
+
+<script>
+// ---------------- Cookie functions ----------------
+function setCookie(name, value, hours) {
+    const d = new Date();
+    d.setTime(d.getTime() + (hours * 60 * 60 * 1000));
+    document.cookie = name + "=" + encodeURIComponent(value) + ";expires=" + d.toUTCString() + ";path=/";
+}
+
+function getCookie(name) {
+    const cookies = document.cookie.split(';').map(c => c.trim());
+    for (const c of cookies) {
+        if (c.startsWith(name + "=")) {
+            return decodeURIComponent(c.substring(name.length + 1));
+        }
+    }
+    return "";
+}
+
+let colors = [];
+
+const cookieColors = getCookie("colors");
+if (cookieColors) {
+    try {
+        colors = JSON.parse(cookieColors);
+        renderPalette();
+    } catch (e) {
+        colors = [];
+    }
+}
+
+function renderPalette() {
+    const paletteDiv = document.getElementById("palette");
+    paletteDiv.innerHTML = "";
+    colors.forEach(c => {
+        const box = document.createElement("div");
+        box.className = "color-box";
+        box.title = c.name + " (" + c.type + ": " + c.code + ")";
+        box.style.backgroundColor = formatColor(c);
+        paletteDiv.appendChild(box);
+    });
+}
+
+function formatColor(color) {
+    if (color.type === "HEX") return color.code;
+    return color.type === "RGB" ? `rgb(${color.code})` : `rgba(${color.code})`;
+}
+
+function validateName(name) {
+    if (!name) return "Назва обов'язкова";
+    if (!/^[a-zA-Z]+$/.test(name)) return "Назва може містити лише літери";
+    if (colors.some(c => c.name.toLowerCase() === name.toLowerCase())) return "Назва повинна бути унікальною";
+    return "";
+}
+
+function validateCode(type, code) {
+    if (!code) return "Код обов'язковий";
+    if (type === "RGB") {
+        const parts = code.split(",").map(p => p.trim());
+        if (parts.length !== 3) return "RGB повинен містити 3 числа";
+        for (const p of parts) {
+            const n = Number(p);
+            if (isNaN(n) || n < 0 || n > 255) return "RGB числа повинні бути від 0 до 255";
+        }
+    } else if (type === "RGBA") {
+        const parts = code.split(",").map(p => p.trim());
+        if (parts.length !== 4) return "RGBA повинен містити 4 числа";
+        for (let i = 0; i < 3; i++) {
+            const n = Number(parts[i]);
+            if (isNaN(n) || n < 0 || n > 255) return "Перші 3 числа RGBA від 0 до 255";
+        }
+        const alpha = Number(parts[3]);
+        if (isNaN(alpha) || alpha < 0 || alpha > 1) return "Останнє число RGBA від 0 до 1";
+    } else if (type === "HEX") {
+        if (!/^#[0-9A-Fa-f]{6}$/.test(code)) return "HEX повинен починатися з # та містити 6 символів 0-9 або A-F";
+    }
+    return "";
+}
+
+document.getElementById("colorForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    const name = document.getElementById("colorName").value.trim();
+    const type = document.getElementById("colorType").value;
+    const code = document.getElementById("colorCode").value.trim();
+
+    const nameError = validateName(name);
+    const codeError = validateCode(type, code);
+
+    document.getElementById("nameError").innerText = nameError;
+    document.getElementById("codeError").innerText = codeError;
+
+    if (!nameError && !codeError) {
+        const color = { name, type, code };
+        colors.push(color);
+        setCookie("colors", JSON.stringify(colors), 3);
+        renderPalette();
+        // Clear form
+        document.getElementById("colorForm").reset();
+    }
+});
+</script>
+
+</body>
+</html>
